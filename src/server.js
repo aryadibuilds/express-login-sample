@@ -1,15 +1,19 @@
 const app = require('./app');
 const config = require('./config/env');
 const { pool } = require('./db/pool');
+const { logger } = require('./logging');
 
 const server = app.listen(config.port, () => {
-  console.log(`Server listening on port ${config.port}`);
+  logger.info('server listening', { port: config.port });
 });
 
 function shutdown(signal) {
-  console.log(`\n${signal} received, shutting down...`);
+  logger.info('shutdown signal received', { signal });
   server.close(() => {
-    pool.end().finally(() => process.exit(0));
+    pool.end().finally(() => {
+      logger.flush();
+      process.exit(0);
+    });
   });
 }
 

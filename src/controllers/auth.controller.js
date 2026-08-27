@@ -2,6 +2,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const db = require('../db/pool');
 const config = require('../config/env');
+const { logger, setUserId } = require('../logging');
 
 // Well-formed bcrypt hash that matches nothing. Comparing against it when the
 // user is not found keeps the response time similar to the found case, which
@@ -24,7 +25,7 @@ async function login(req, res, next) {
       passwordMatches = await bcrypt.compare(password, user ? user.password_hash : DUMMY_HASH);
     } catch (compareErr) {
       // A malformed stored hash should read as "no match", not a 500.
-      console.error('bcrypt.compare failed:', compareErr);
+      logger.warn('bcrypt comparison failed', compareErr);
       passwordMatches = false;
     }
 
@@ -37,6 +38,11 @@ async function login(req, res, next) {
       config.jwtSecret,
       { expiresIn: config.jwtExpiresIn },
     );
+
+    // Bind the user to the request context; it now appears on every subsequent
+    // log line for this request, including the request-completed log.
+    setUserId(user.id);
+    logger.info('user authenticated', { userId: user.id });
 
     return res.status(200).json({
       token,

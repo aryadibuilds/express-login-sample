@@ -1,6 +1,14 @@
+const mockLogger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
+const mockSetUserId = jest.fn();
+
 jest.mock('../src/db/pool', () => ({ query: jest.fn(), pool: {} }));
 jest.mock('bcrypt', () => ({ compare: jest.fn() }));
 jest.mock('jsonwebtoken', () => ({ sign: jest.fn() }));
+jest.mock('../src/logging', () => ({
+  ...jest.requireActual('../src/logging'),
+  logger: mockLogger,
+  setUserId: mockSetUserId,
+}));
 
 const db = require('../src/db/pool');
 const bcrypt = require('bcrypt');
@@ -26,14 +34,6 @@ function mockRes() {
 }
 
 describe('controllers/auth.login', () => {
-  let errSpy;
-
-  beforeEach(() => {
-    errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-  });
-
-  afterEach(() => errSpy.mockRestore());
-
   it('returns 200 with a token and the public user fields on valid credentials', async () => {
     db.query.mockResolvedValue({ rows: [USER_ROW] });
     bcrypt.compare.mockResolvedValue(true);
@@ -61,6 +61,10 @@ describe('controllers/auth.login', () => {
       user: { id: 'user-uuid', email: 'alice@example.com', name: 'Alice' },
     });
     expect(next).not.toHaveBeenCalled();
+
+    // binds the user to the request context + emits an audit line
+    expect(mockSetUserId).toHaveBeenCalledWith('user-uuid');
+    expect(mockLogger.info).toHaveBeenCalledWith('user authenticated', { userId: 'user-uuid' });
   });
 
   it('returns 401 and still runs a dummy bcrypt compare when the user is unknown', async () => {
@@ -99,7 +103,7 @@ describe('controllers/auth.login', () => {
     const next = jest.fn();
     await login(mockReq(), res, next);
 
-    expect(errSpy).toHaveBeenCalledWith('bcrypt.compare failed:', expect.any(Error));
+    expect(mockLogger.warn).toHaveBeenCalledWith('bcrypt comparison failed', expect.any(Error));
     expect(res.status).toHaveBeenCalledWith(401);
     expect(next).not.toHaveBeenCalled();
   });

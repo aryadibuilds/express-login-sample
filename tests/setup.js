@@ -6,3 +6,10 @@ process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://test:test@loc
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
 delete process.env.JWT_EXPIRES_IN;
 delete process.env.PORT;
+delete process.env.SERVICE_NAME;
+delete process.env.LOG_REDACT_PATHS;
+delete process.env.LOG_IGNORE_PATHS;
+
+// Keep the shared logger quiet by default; tests that assert on log output
+// create their own instance via createLogger({ destination }) or mock it.
+process.env.LOG_LEVEL = 'silent';

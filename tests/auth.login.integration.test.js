@@ -24,14 +24,6 @@ function userRow(overrides = {}) {
 }
 
 describe('POST /api/auth/login', () => {
-  let errSpy;
-
-  beforeEach(() => {
-    errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-  });
-
-  afterEach(() => errSpy.mockRestore());
-
   it('200: returns a valid 24h JWT and the public user object', async () => {
     db.query.mockResolvedValue({ rows: [userRow()] });
 
@@ -50,6 +42,29 @@ describe('POST /api/auth/login', () => {
     expect(decoded.sub).toBe('11111111-1111-1111-1111-111111111111');
     expect(decoded.email).toBe('alice@example.com');
     expect(decoded.exp - decoded.iat).toBe(24 * 60 * 60);
+  });
+
+  it('sets a generated X-Correlation-Id response header', async () => {
+    db.query.mockResolvedValue({ rows: [userRow()] });
+
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'alice@example.com', password: PASSWORD });
+
+    expect(res.headers['x-correlation-id']).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    );
+  });
+
+  it('reuses an inbound X-Request-Id as the correlation id', async () => {
+    db.query.mockResolvedValue({ rows: [userRow()] });
+
+    const res = await request(app)
+      .post('/api/auth/login')
+      .set('X-Request-Id', 'trace-abc-123')
+      .send({ email: 'alice@example.com', password: PASSWORD });
+
+    expect(res.headers['x-correlation-id']).toBe('trace-abc-123');
   });
 
   it('normalizes the email (lowercased) before querying', async () => {

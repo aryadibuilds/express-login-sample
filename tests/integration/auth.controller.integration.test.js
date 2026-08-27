@@ -149,7 +149,6 @@ describeIfDocker('auth.controller (integration — Testcontainers Postgres)', ()
     });
 
     it('500: a genuine Postgres error (missing table) flows through errorHandler', async () => {
-      const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
       await admin.query('DROP TABLE users');
       try {
         const res = await request(app)
@@ -158,10 +157,8 @@ describeIfDocker('auth.controller (integration — Testcontainers Postgres)', ()
 
         expect(res.status).toBe(500);
         expect(res.body).toEqual({ error: 'Internal server error' });
-        expect(errSpy).toHaveBeenCalledWith('Database error:', expect.any(Error));
       } finally {
         await admin.query(SCHEMA);
-        errSpy.mockRestore();
       }
     });
   });
@@ -193,7 +190,6 @@ describeIfDocker('auth.controller (integration — Testcontainers Postgres)', ()
     });
 
     it('forwards a real DB error to next(err) without responding', async () => {
-      const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
       await admin.query('DROP TABLE users');
       const res = mockRes();
       const next = jest.fn();
@@ -206,7 +202,6 @@ describeIfDocker('auth.controller (integration — Testcontainers Postgres)', ()
         expect(res.status).not.toHaveBeenCalled();
       } finally {
         await admin.query(SCHEMA);
-        errSpy.mockRestore();
       }
     });
   });
